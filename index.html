@@ -47,6 +47,9 @@ button {
   line-height: 1.5;
   white-space: pre-wrap;
   text-align: left;
+  max-height: 55vh;
+  overflow-y: auto;
+  scroll-behavior: smooth;
 }
 #status { margin: 15px; color: #39718c; }
 body.projector { background: #101b29; color: white; }
@@ -128,7 +131,14 @@ if (SpeechRecognition) {
       "Microphone: " + event.error;
   };
 }
+function autoScroll() {
+  document.getElementById("english").scrollTop =
+    document.getElementById("english").scrollHeight;
+  autoScroll();
 
+  document.getElementById("spanish").scrollTop =
+    document.getElementById("spanish").scrollHeight;
+  autoScroll();
 async function translate(words) {
   try {
     const url =
