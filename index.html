@@ -128,8 +128,21 @@ async function translateToSpanish(text) {
   }
   return data.responseData.translatedText;
 }
+function formatSentence(text) {
+  let cleaned = text.trim();
 
+  if (!cleaned) return "";
+
+  cleaned = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+
+  if (!/[.!?]$/.test(cleaned)) {
+    cleaned += ".";
+  }
+
+  return cleaned;
+}
 function processSpeech(text) {
+  text = formatSentence(text);
   addText(english, text);
 
   translationQueue = translationQueue.then(async () => {
