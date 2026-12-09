@@ -5,185 +5,461 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Church Live Translator</title>
+
 <style>
+* { box-sizing: border-box; }
+
 body {
   font-family: Arial, sans-serif;
   background: #f3f5f8;
-  color: #202c3b;
+  color: #243447;
   margin: 0;
-  padding: 25px;
+  padding: 20px;
   text-align: center;
 }
-h1 { color: #244d65; }
-.controls { margin: 25px; }
+
+h1 {
+  color: #244d65;
+  margin-bottom: 5px;
+}
+
+.subtitle {
+  color: #657786;
+}
+
+.controls {
+  margin: 20px auto;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 button {
-  padding: 15px 25px;
-  margin: 8px;
-  border: 0;
+  padding: 14px 22px;
+  border: none;
   border-radius: 9px;
   font-size: 17px;
   cursor: pointer;
   background: #245b78;
   color: white;
 }
-#stop { background: #777; }
-.panels {
-  display: flex;
-  gap: 20px;
-  max-width: 1200px;
-  margin: auto;
+
+button.selected {
+  background: #23734b;
+  outline: 3px solid #a4d6b9;
 }
+
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+#status {
+  margin: 15px;
+  color: #39718c;
+  font-weight: bold;
+}
+
+.panels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  max-width: 1600px;
+  margin: 20px auto;
+}
+
 .panel {
   background: white;
   border-radius: 14px;
-  padding: 25px;
-  flex: 1;
-  min-height: 300px;
+  padding: 22px;
+  min-width: 0;
   box-shadow: 0 2px 12px #0001;
 }
-.panel h2 { color: #39718c; }
-.words {
+
+.panel h2 {
+  color: #39718c;
   font-size: 25px;
-  line-height: 1.5;
+  border-bottom: 2px solid #dce6ec;
+  padding-bottom: 15px;
+}
+
+.words {
+  font-size: 27px;
+  line-height: 1.6;
   white-space: pre-wrap;
   text-align: left;
-  max-height: 55vh;
+  height: 55vh;
   overflow-y: auto;
   scroll-behavior: smooth;
+  overflow-wrap: anywhere;
 }
-#status { margin: 15px; color: #39718c; }
-body.projector { background: #101b29; color: white; }
-.projector .panel { background: #1d3044; color: white; }
-.projector .words { font-size: 38px; }
-.projector h1, .projector .panel h2 { color: #a9d9ef; }
+
+.projector {
+  background: #101b29;
+  color: white;
+  padding: 15px;
+}
+
+.projector h1,
+.projector .panel h2 {
+  color: #b6e0f5;
+}
+
+.projector .subtitle {
+  color: #d2dce5;
+}
+
+.projector .panel {
+  background: #1d3044;
+  color: white;
+}
+
+.projector .panel h2 {
+  border-color: #536b80;
+}
+
+.projector .words {
+  font-size: clamp(30px, 3vw, 46px);
+  height: 75vh;
+  line-height: 1.5;
+}
+
+.projector button {
+  font-size: 15px;
+}
+
 @media(max-width:650px) {
-  .panels { flex-direction: column; }
+  .panels {
+    grid-template-columns: 1fr;
+  }
+
+  .words {
+    height: 35vh;
+    font-size: 22px;
+  }
 }
 </style>
 </head>
+
 <body>
+
 <h1>Live Church Translator</h1>
-<p>English → Latin American Spanish</p>
+<p class="subtitle">English ↔ Latin American Spanish</p>
 
 <div class="controls">
-  <button id="start">🎤 Start Translation</button>
-  <button id="stop">Stop</button>
+  <button id="englishButton" class="selected">
+    🎤 English Speaker
+  </button>
+
+  <button id="spanishButton">
+    🎤 Spanish Speaker
+  </button>
+</div>
+
+<div class="controls">
+  <button id="start">▶ Start Microphone</button>
+  <button id="stop" disabled>■ Stop</button>
   <button id="project">Projector Mode</button>
+  <button id="clear">Clear Text</button>
 </div>
 
 <div id="status">Ready to begin</div>
 
 <div class="panels">
+
   <div class="panel">
     <h2>ENGLISH</h2>
-    <div class="words" id="english">Waiting for speaker...</div>
+    <div class="words" id="english">
+      Waiting for speaker...
+    </div>
   </div>
+
   <div class="panel">
     <h2>ESPAÑOL</h2>
-    <div class="words" id="spanish">Esperando al orador...</div>
+    <div class="words" id="spanish">
+      Esperando al orador...
+    </div>
   </div>
+
 </div>
 
 <script>
+
 const SpeechRecognition =
-  window.SpeechRecognition || window.webkitSpeechRecognition;
+  window.SpeechRecognition ||
+  window.webkitSpeechRecognition;
 
 let recognition;
 let running = false;
-let englishText = "";
-let spanishText = "";
-let interimText = "";
+let activeLanguage = "en";
+let translationQueue = Promise.resolve();
 
-if (SpeechRecognition) {
-  recognition = new SpeechRecognition();
-  recognition.lang = "en-US";
-  recognition.continuous = true;
-  recognition.interimResults = true;
+const englishBox = document.getElementById("english");
+const spanishBox = document.getElementById("spanish");
+const statusBox = document.getElementById("status");
 
-  recognition.onresult = async (event) => {
-    interimText = "";
-
-    for (let i = event.resultIndex; i < event.results.length; i++) {
-      const words = event.results[i][0].transcript;
-
-      if (event.results[i].isFinal) {
-        englishText += words + " ";
-        document.getElementById("english").textContent =
-          englishText + interimText;
-        await translate(words);
-      } else {
-        interimText += words;
-      }
-    }
-
-    document.getElementById("english").textContent =
-      englishText + interimText;
-  };
-
-  recognition.onend = () => {
-    if (running) {
-      try { recognition.start(); } catch (e) {}
-    }
-  };
-
-  recognition.onerror = (event) => {
-    document.getElementById("status").textContent =
-      "Microphone: " + event.error;
-  };
+function scrollPanels() {
+  englishBox.scrollTop = englishBox.scrollHeight;
+  spanishBox.scrollTop = spanishBox.scrollHeight;
 }
-function autoScroll() {
-  document.getElementById("english").scrollTop =
-    document.getElementById("english").scrollHeight;
-  autoScroll();
 
-  document.getElementById("spanish").scrollTop =
-    document.getElementById("spanish").scrollHeight;
-  autoScroll();
-async function translate(words) {
+function updateButtons() {
+  document.getElementById("englishButton")
+    .classList.toggle("selected", activeLanguage === "en");
+
+  document.getElementById("spanishButton")
+    .classList.toggle("selected", activeLanguage === "es");
+}
+
+function appendText(box, words) {
+  if (
+    box.textContent.includes("Waiting for speaker") ||
+    box.textContent.includes("Esperando al orador")
+  ) {
+    box.textContent = "";
+  }
+
+  box.textContent += words + " ";
+  scrollPanels();
+}
+
+async function translate(words, direction) {
+
+  const languagePair =
+    direction === "en" ? "en|es" : "es|en";
+
+  const targetBox =
+    direction === "en" ? spanishBox : englishBox;
+
   try {
+
     const url =
       "https://api.mymemory.translated.net/get?q=" +
-      encodeURIComponent(words) + "&langpair=en|es";
+      encodeURIComponent(words) +
+      "&langpair=" + languagePair;
 
     const response = await fetch(url);
     const data = await response.json();
 
-    const translated = data.responseData.translatedText;
-    spanishText += translated + " ";
+    if (!response.ok || !data.responseData) {
+      throw new Error("Translation unavailable");
+    }
 
-    document.getElementById("spanish").textContent =
-      spanishText;
-        window.scrollTo({
-      top: document.body.scrollHeight,
-      behavior: "smooth"
-    });
+    const translated =
+      data.responseData.translatedText;
+
+    appendText(targetBox, translated);
+
+    statusBox.textContent =
+      direction === "en"
+        ? "English → Spanish | Listening..."
+        : "Spanish → English | Listening...";
+
   } catch (error) {
-    document.getElementById("status").textContent =
+
+    statusBox.textContent =
       "Translation connection problem. Please try again.";
+
   }
 }
 
+function processSpeech(words, direction) {
+
+  const sourceBox =
+    direction === "en" ? englishBox : spanishBox;
+
+  appendText(sourceBox, words);
+
+  translationQueue = translationQueue.then(
+    () => translate(words, direction)
+  );
+
+}
+
+function setSpeaker(language) {
+
+  activeLanguage = language;
+  updateButtons();
+
+  statusBox.textContent =
+    language === "en"
+      ? "English speaker selected"
+      : "Spanish speaker selected";
+
+  if (running && recognition) {
+    recognition.stop();
+  }
+}
+
+document.getElementById("englishButton").onclick =
+  () => setSpeaker("en");
+
+document.getElementById("spanishButton").onclick =
+  () => setSpeaker("es");
+
+if (SpeechRecognition) {
+
+  recognition = new SpeechRecognition();
+
+  recognition.continuous = true;
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+
+  recognition.onresult = (event) => {
+
+    const direction = activeLanguage;
+
+    for (
+      let i = event.resultIndex;
+      i < event.results.length;
+      i++
+    ) {
+
+      if (event.results[i].isFinal) {
+
+        const words =
+          event.results[i][0].transcript.trim();
+
+        if (words) {
+          processSpeech(words, direction);
+        }
+
+      }
+    }
+
+  };
+
+  recognition.onend = () => {
+
+    if (running) {
+
+      recognition.lang =
+        activeLanguage === "en" ? "en-US" : "es-MX";
+
+      try {
+        recognition.start();
+      } catch (error) {
+        statusBox.textContent =
+          "Restarting microphone...";
+      }
+
+    }
+
+  };
+
+  recognition.onerror = (event) => {
+
+    if (event.error === "not-allowed") {
+
+      running = false;
+
+      statusBox.textContent =
+        "Microphone permission denied. Please allow microphone access.";
+
+      document.getElementById("start").disabled = false;
+      document.getElementById("stop").disabled = true;
+
+    } else if (event.error !== "no-speech" &&
+               event.error !== "aborted") {
+
+      statusBox.textContent =
+        "Microphone issue: " + event.error;
+
+    }
+
+  };
+
+}
+
 document.getElementById("start").onclick = () => {
+
   if (!recognition) {
-    alert("Please use Google Chrome on a computer for microphone support.");
+
+    alert(
+      "Please use Google Chrome on your computer for microphone support."
+    );
+
     return;
   }
 
+  if (running) return;
+
   running = true;
-  document.getElementById("status").textContent =
-    "Listening for English speech...";
-  try { recognition.start(); } catch (e) {}
+
+  recognition.lang =
+    activeLanguage === "en" ? "en-US" : "es-MX";
+
+  document.getElementById("start").disabled = true;
+  document.getElementById("stop").disabled = false;
+
+  statusBox.textContent =
+    "Listening...";
+
+  try {
+    recognition.start();
+  } catch (error) {
+    running = false;
+    document.getElementById("start").disabled = false;
+    document.getElementById("stop").disabled = true;
+    statusBox.textContent =
+      "Unable to start microphone. Please try again.";
+  }
+
 };
 
 document.getElementById("stop").onclick = () => {
+
   running = false;
+
   if (recognition) recognition.stop();
-  document.getElementById("status").textContent = "Translation stopped";
+
+  document.getElementById("start").disabled = false;
+  document.getElementById("stop").disabled = true;
+
+  statusBox.textContent = "Translation stopped";
+
 };
 
 document.getElementById("project").onclick = () => {
+
   document.body.classList.toggle("projector");
+
+  statusBox.textContent =
+    document.body.classList.contains("projector")
+      ? "Projector mode enabled. Press Escape to exit."
+      : "Projector mode disabled.";
+
 };
+
+document.getElementById("clear").onclick = () => {
+
+  englishBox.textContent = "";
+  spanishBox.textContent = "";
+
+  statusBox.textContent = "Text cleared";
+
+};
+
+document.addEventListener("keydown", (event) => {
+
+  if (event.key === "Escape") {
+    document.body.classList.remove("projector");
+  }
+
+  if (event.target.tagName === "INPUT") return;
+
+  if (event.key.toLowerCase() === "e") {
+    setSpeaker("en");
+  }
+
+  if (event.key.toLowerCase() === "s") {
+    setSpeaker("es");
+  }
+
+});
+
 </script>
+
 </body>
 </html>
