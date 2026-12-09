@@ -143,6 +143,10 @@ async function translate(words) {
 
     document.getElementById("spanish").textContent =
       spanishText;
+        window.scrollTo({
+      top: document.body.scrollHeight,
+      behavior: "smooth"
+    });
   } catch (error) {
     document.getElementById("status").textContent =
       "Translation connection problem. Please try again.";
