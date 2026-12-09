@@ -1,0 +1,175 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Church Live Translator</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #f3f5f8;
+  color: #202c3b;
+  margin: 0;
+  padding: 25px;
+  text-align: center;
+}
+h1 { color: #244d65; }
+.controls { margin: 25px; }
+button {
+  padding: 15px 25px;
+  margin: 8px;
+  border: 0;
+  border-radius: 9px;
+  font-size: 17px;
+  cursor: pointer;
+  background: #245b78;
+  color: white;
+}
+#stop { background: #777; }
+.panels {
+  display: flex;
+  gap: 20px;
+  max-width: 1200px;
+  margin: auto;
+}
+.panel {
+  background: white;
+  border-radius: 14px;
+  padding: 25px;
+  flex: 1;
+  min-height: 300px;
+  box-shadow: 0 2px 12px #0001;
+}
+.panel h2 { color: #39718c; }
+.words {
+  font-size: 25px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  text-align: left;
+}
+#status { margin: 15px; color: #39718c; }
+body.projector { background: #101b29; color: white; }
+.projector .panel { background: #1d3044; color: white; }
+.projector .words { font-size: 38px; }
+.projector h1, .projector .panel h2 { color: #a9d9ef; }
+@media(max-width:650px) {
+  .panels { flex-direction: column; }
+}
+</style>
+</head>
+<body>
+<h1>Live Church Translator</h1>
+<p>English → Latin American Spanish</p>
+
+<div class="controls">
+  <button id="start">🎤 Start Translation</button>
+  <button id="stop">Stop</button>
+  <button id="project">Projector Mode</button>
+</div>
+
+<div id="status">Ready to begin</div>
+
+<div class="panels">
+  <div class="panel">
+    <h2>ENGLISH</h2>
+    <div class="words" id="english">Waiting for speaker...</div>
+  </div>
+  <div class="panel">
+    <h2>ESPAÑOL</h2>
+    <div class="words" id="spanish">Esperando al orador...</div>
+  </div>
+</div>
+
+<script>
+const SpeechRecognition =
+  window.SpeechRecognition || window.webkitSpeechRecognition;
+
+let recognition;
+let running = false;
+let englishText = "";
+let spanishText = "";
+let interimText = "";
+
+if (SpeechRecognition) {
+  recognition = new SpeechRecognition();
+  recognition.lang = "en-US";
+  recognition.continuous = true;
+  recognition.interimResults = true;
+
+  recognition.onresult = async (event) => {
+    interimText = "";
+
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const words = event.results[i][0].transcript;
+
+      if (event.results[i].isFinal) {
+        englishText += words + " ";
+        document.getElementById("english").textContent =
+          englishText + interimText;
+        await translate(words);
+      } else {
+        interimText += words;
+      }
+    }
+
+    document.getElementById("english").textContent =
+      englishText + interimText;
+  };
+
+  recognition.onend = () => {
+    if (running) {
+      try { recognition.start(); } catch (e) {}
+    }
+  };
+
+  recognition.onerror = (event) => {
+    document.getElementById("status").textContent =
+      "Microphone: " + event.error;
+  };
+}
+
+async function translate(words) {
+  try {
+    const url =
+      "https://api.mymemory.translated.net/get?q=" +
+      encodeURIComponent(words) + "&langpair=en|es";
+
+    const response = await fetch(url);
+    const data = await response.json();
+
+    const translated = data.responseData.translatedText;
+    spanishText += translated + " ";
+
+    document.getElementById("spanish").textContent =
+      spanishText;
+  } catch (error) {
+    document.getElementById("status").textContent =
+      "Translation connection problem. Please try again.";
+  }
+}
+
+document.getElementById("start").onclick = () => {
+  if (!recognition) {
+    alert("Please use Google Chrome on a computer for microphone support.");
+    return;
+  }
+
+  running = true;
+  document.getElementById("status").textContent =
+    "Listening for English speech...";
+  try { recognition.start(); } catch (e) {}
+};
+
+document.getElementById("stop").onclick = () => {
+  running = false;
+  if (recognition) recognition.stop();
+  document.getElementById("status").textContent = "Translation stopped";
+};
+
+document.getElementById("project").onclick = () => {
+  document.body.classList.toggle("projector");
+};
+</script>
+</body>
+</html>
