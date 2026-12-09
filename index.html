@@ -17,11 +17,7 @@ body {
   color: #222;
 }
 
-header {
-  text-align: center;
-  margin-bottom: 18px;
-}
-
+header { text-align: center; margin-bottom: 18px; }
 h1 { margin: 0 0 8px; }
 
 .controls {
@@ -42,10 +38,7 @@ button {
   color: white;
 }
 
-button:disabled {
-  opacity: .5;
-  cursor: default;
-}
+button:disabled { opacity: .5; cursor: default; }
 
 #status {
   text-align: center;
@@ -83,24 +76,10 @@ button:disabled {
   scroll-behavior: smooth;
 }
 
-body.projector {
-  background: #000;
-  color: white;
-}
-
-body.projector .panel {
-  background: #111;
-  color: white;
-}
-
-body.projector .words {
-  font-size: 30px;
-  height: 72vh;
-}
-
-body.projector #status {
-  color: #ddd;
-}
+body.projector { background: #000; color: white; }
+body.projector .panel { background: #111; color: white; }
+body.projector .words { font-size: 30px; height: 72vh; }
+body.projector #status { color: #ddd; }
 
 @media (max-width: 700px) {
   .panels { grid-template-columns: 1fr; }
@@ -144,6 +123,8 @@ const SpeechRecognition =
 let recognition;
 let listening = false;
 let translationQueue = Promise.resolve();
+let speechBuffer = "";
+let speechTimer = null;
 
 const english = document.getElementById("english");
 const spanish = document.getElementById("spanish");
@@ -192,6 +173,9 @@ function formatSentence(text) {
 
 function processSpeech(text) {
   text = formatSentence(text);
+
+  if (!text) return;
+
   addText(english, text);
 
   translationQueue = translationQueue.then(async () => {
@@ -203,6 +187,26 @@ function processSpeech(text) {
       console.error(error);
     }
   });
+}
+
+function collectSpeech(text) {
+  speechBuffer += (speechBuffer ? " " : "") + text.trim();
+
+  clearTimeout(speechTimer);
+
+  speechTimer = setTimeout(() => {
+    processSpeech(speechBuffer);
+    speechBuffer = "";
+  }, 1500);
+}
+
+function flushSpeech() {
+  clearTimeout(speechTimer);
+
+  if (speechBuffer.trim()) {
+    processSpeech(speechBuffer);
+    speechBuffer = "";
+  }
 }
 
 function startListening() {
@@ -224,7 +228,7 @@ function startListening() {
       if (event.results[i].isFinal) {
         const words = event.results[i][0].transcript.trim();
 
-        if (words) processSpeech(words);
+        if (words) collectSpeech(words);
       }
     }
   };
@@ -239,6 +243,7 @@ function startListening() {
         recognition.start();
       } catch (error) {}
     } else {
+      flushSpeech();
       statusText.textContent = "Stopped.";
     }
   };
@@ -256,6 +261,8 @@ function stopListening() {
 
   if (recognition) recognition.stop();
 
+  flushSpeech();
+
   document.getElementById("startBtn").disabled = false;
   document.getElementById("stopBtn").disabled = true;
   statusText.textContent = "Stopped.";
@@ -268,6 +275,8 @@ function toggleProjector() {
 function clearText() {
   english.textContent = "";
   spanish.textContent = "";
+  speechBuffer = "";
+  clearTimeout(speechTimer);
 }
 </script>
 
