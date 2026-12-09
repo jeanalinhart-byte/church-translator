@@ -135,7 +135,10 @@ function formatSentence(text) {
 
   cleaned = cleaned.replace(/\s+/g, " ");
 
-  cleaned = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+  cleaned = cleaned.replace(
+    /(^|[.!?]\s+)([a-z])/g,
+    (match, boundary, letter) => boundary + letter.toUpperCase()
+  );
 
   if (!/[.!?]$/.test(cleaned)) {
     cleaned += ".";
