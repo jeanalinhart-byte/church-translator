@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="100" fill="#1f2937"/>
+  <path d="M90 115h210a45 45 0 0 1 45 45v115a45 45 0 0 1-45 45H190l-65 55v-55h-35a45 45 0 0 1-45-45V160a45 45 0 0 1 45-45z" fill="#ffffff"/>
+  <path d="M212 205h210a45 45 0 0 1 45 45v115a45 45 0 0 1-45 45h-35v55l-65-55h-110a45 45 0 0 1-45-45" fill="#38bdf8"/>
+  <g fill="#1f2937" font-family="Arial,sans-serif" font-weight="bold" font-size="65">
+    <text x="105" y="265">EN</text>
+    <text x="260" y="350">ES</text>
+  </g>
+</svg>
