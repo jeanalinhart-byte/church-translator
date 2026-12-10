@@ -76,6 +76,10 @@ button:disabled { opacity: .5; cursor: default; }
   scroll-behavior: smooth;
 }
 
+#englishPreview {
+  opacity: 0.55;
+}
+
 body.projector { background: #000; color: white; }
 body.projector .panel { background: #111; color: white; }
 body.projector .words { font-size: 30px; height: 72vh; }
@@ -107,7 +111,9 @@ body.projector #status { color: #ddd; }
 <div class="panels">
   <section class="panel">
     <h2>English</h2>
-    <div class="words" id="english"></div>
+    <div class="words" id="english">
+      <span id="englishHistory"></span><span id="englishPending"></span><span id="englishPreview"></span>
+    </div>
   </section>
 
   <section class="panel">
@@ -124,15 +130,29 @@ let recognition;
 let listening = false;
 let translationQueue = Promise.resolve();
 let speechBuffer = "";
+let interimText = "";
 let speechTimer = null;
+let englishHistory = "";
 
 const english = document.getElementById("english");
+const englishHistoryDisplay = document.getElementById("englishHistory");
+const englishPendingDisplay = document.getElementById("englishPending");
+const englishPreviewDisplay = document.getElementById("englishPreview");
 const spanish = document.getElementById("spanish");
 const statusText = document.getElementById("status");
 
 function addText(element, text) {
   element.textContent += text + "\n\n";
   element.scrollTop = element.scrollHeight;
+}
+
+function renderEnglish() {
+  englishHistoryDisplay.textContent = englishHistory;
+  englishPendingDisplay.textContent = speechBuffer
+    ? speechBuffer + " "
+    : "";
+  englishPreviewDisplay.textContent = interimText;
+  english.scrollTop = english.scrollHeight;
 }
 
 async function translateToSpanish(text) {
@@ -176,7 +196,8 @@ function processSpeech(text) {
 
   if (!text) return;
 
-  addText(english, text);
+  englishHistory += text + "\n\n";
+  renderEnglish();
 
   translationQueue = translationQueue.then(async () => {
     try {
@@ -191,12 +212,14 @@ function processSpeech(text) {
 
 function collectSpeech(text) {
   speechBuffer += (speechBuffer ? " " : "") + text.trim();
+  renderEnglish();
 
   clearTimeout(speechTimer);
 
   speechTimer = setTimeout(() => {
     processSpeech(speechBuffer);
     speechBuffer = "";
+    renderEnglish();
   }, 700);
 }
 
@@ -207,6 +230,9 @@ function flushSpeech() {
     processSpeech(speechBuffer);
     speechBuffer = "";
   }
+
+  interimText = "";
+  renderEnglish();
 }
 
 function startListening() {
@@ -221,16 +247,22 @@ function startListening() {
   recognition = new SpeechRecognition();
   recognition.lang = "en-US";
   recognition.continuous = true;
-  recognition.interimResults = false;
+  recognition.interimResults = true;
 
   recognition.onresult = (event) => {
-    for (let i = event.resultIndex; i < event.results.length; i++) {
-      if (event.results[i].isFinal) {
-        const words = event.results[i][0].transcript.trim();
+    interimText = "";
 
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const words = event.results[i][0].transcript.trim();
+
+      if (event.results[i].isFinal) {
         if (words) collectSpeech(words);
+      } else {
+        interimText += (interimText ? " " : "") + words;
       }
     }
+
+    renderEnglish();
   };
 
   recognition.onerror = (event) => {
@@ -273,9 +305,13 @@ function toggleProjector() {
 }
 
 function clearText() {
-  english.textContent = "";
-  spanish.textContent = "";
+  englishHistory = "";
   speechBuffer = "";
+  interimText = "";
+  englishHistoryDisplay.textContent = "";
+  englishPendingDisplay.textContent = "";
+  englishPreviewDisplay.textContent = "";
+  spanish.textContent = "";
   clearTimeout(speechTimer);
 }
 </script>
